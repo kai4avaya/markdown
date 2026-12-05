@@ -39,28 +39,31 @@ export class App {
             
             this.initialized = true;
             console.log('Mark↓ Editor initialized successfully');
-            // Hide loader overlay
-            const loader = document.getElementById('app-loader');
-            if (loader) loader.style.display = 'none';
         } catch (error) {
             console.error('Failed to initialize application:', error);
+        } finally {
+            // Always hide loader overlay even if initialization encounters an error
+            const loader = document.getElementById('app-loader');
+            if (loader) loader.style.display = 'none';
         }
     }
 
     // Initialize all application modules
-    async initializeModules() {
+    async initializeModules({ skipEditorInit = false } = {}) {
         console.time('App: IndexedDB Initialization');
         await indexedDBService.initialize();
         console.timeEnd('App: IndexedDB Initialization');
         
-        // Small delay to ensure IndexedDB is fully ready
-        console.time('App: IndexedDB Delay');
-        await new Promise(resolve => setTimeout(resolve, 100));
-        console.timeEnd('App: IndexedDB Delay');
-        
-        console.time('App: Editor Initialization');
-        await editor.initialize();
-        console.timeEnd('App: Editor Initialization');
+        if (!skipEditorInit) {
+            // Small delay to ensure IndexedDB is fully ready
+            console.time('App: IndexedDB Delay');
+            await new Promise(resolve => setTimeout(resolve, 100));
+            console.timeEnd('App: IndexedDB Delay');
+            
+            console.time('App: Editor Initialization');
+            await editor.initialize();
+            console.timeEnd('App: Editor Initialization');
+        }
         
         console.time('App: FileSystem Event Listeners');
         fileSystem.initializeEventListeners();
@@ -110,17 +113,21 @@ export class App {
 export const app = new App();
 
 // Initialize the app when the DOM is loaded
-document.addEventListener('DOMContentLoaded', async () => {
+const startApp = async () => {
     const urlParams = new URLSearchParams(window.location.search);
     const requestedFile = urlParams.get('file');
     if (requestedFile === CONFIG.EDITOR.KAI_PROFILE_FILE) {
-        // Fast path: hide loader and show editor immediately
-        const loader = document.getElementById('app-loader');
-        if (loader) loader.style.display = 'none';
-        // Initialize just the editor immediately
-        await editor.initialize();
-        // Let the rest of the app initialize in the background (don't await)
-        app.initializeModules();
+        try {
+            // Initialize the editor first while keeping the loader visible so there is no blank screen
+            await editor.initialize();
+        } catch (error) {
+            console.error('Failed to initialize editor on profile fast-path:', error);
+        } finally {
+            const loader = document.getElementById('app-loader');
+            if (loader) loader.style.display = 'none';
+        }
+        // Initialize the rest of the app in the background without re-initializing the editor
+        app.initializeModules({ skipEditorInit: true });
         app.setupEventListeners();
         aiChat.initializeChat();
         app.initialized = true;
@@ -128,4 +135,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
     app.initialize();
-}); 
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startApp);
+} else {
+    startApp();
+}

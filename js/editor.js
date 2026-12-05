@@ -13,15 +13,20 @@ window.appState = appState;
 export class Editor {
     constructor() {
         this.editor = null;
+        this._initPromise = null;
     }
 
     // Initialize the Toast UI Editor
     async initialize() {
-        return new Promise(async (resolve) => {
+        if (this.editor) return this.editor;
+        if (this._initPromise) return this._initPromise;
+
+        this._initPromise = new Promise((resolve, reject) => {
             // We wrap the editor initialization in requestAnimationFrame to ensure the DOM
             // is fully painted and stable. This can help prevent the benign 'ResizeObserver'
             // warning from the Toast UI library in some complex layouts.
             requestAnimationFrame(async () => {
+              try {
                 const Editor = toastui.Editor;
                 
                 // Check if this is the user's first visit
@@ -79,24 +84,24 @@ export class Editor {
                     initialEditType = 'wysiwyg'; // Always use WYSIWYG for specific files
                     initialContent = await this.loadFileContent(requestedFile);
                     
-                    // Ensure both bundled documents are available in IndexedDB
-                    try {
-                        const { KAI_PROFILE_MARKDOWN, QUICK_START_MARKDOWN } = await import('./kaiProfile.js');
-                        
-                        // Save Kai profile if it doesn't exist
-                        const kaiProfileFile = await indexedDBService.getFile(CONFIG.EDITOR.KAI_PROFILE_FILE);
-                        if (!kaiProfileFile) {
-                            await indexedDBService.saveFile(CONFIG.EDITOR.KAI_PROFILE_FILE, KAI_PROFILE_MARKDOWN, 'welcome');
+                    // Seed bundled documents in the background without blocking editor mount
+                    setTimeout(async () => {
+                        try {
+                            const { KAI_PROFILE_MARKDOWN, QUICK_START_MARKDOWN } = await import('./kaiProfile.js');
+                            
+                            const kaiProfileFile = await indexedDBService.getFile(CONFIG.EDITOR.KAI_PROFILE_FILE);
+                            if (!kaiProfileFile) {
+                                await indexedDBService.saveFile(CONFIG.EDITOR.KAI_PROFILE_FILE, KAI_PROFILE_MARKDOWN, 'welcome');
+                            }
+                            
+                            const quickStartFile = await indexedDBService.getFile(CONFIG.EDITOR.QUICK_START_FILE);
+                            if (!quickStartFile) {
+                                await indexedDBService.saveFile(CONFIG.EDITOR.QUICK_START_FILE, QUICK_START_MARKDOWN, 'quick-start');
+                            }
+                        } catch (error) {
+                            console.error('Error ensuring bundled documents are available:', error);
                         }
-                        
-                        // Save quick start guide if it doesn't exist
-                        const quickStartFile = await indexedDBService.getFile(CONFIG.EDITOR.QUICK_START_FILE);
-                        if (!quickStartFile) {
-                            await indexedDBService.saveFile(CONFIG.EDITOR.QUICK_START_FILE, QUICK_START_MARKDOWN, 'quick-start');
-                        }
-                    } catch (error) {
-                        console.error('Error ensuring bundled documents are available:', error);
-                    }
+                    }, 0);
                 } else if (isFirstTimeUser) {
                     // First-time user - show quick start guide
                     initialEditType = 'wysiwyg';
@@ -185,8 +190,15 @@ export class Editor {
                 ui.updateOutline();
 
                 resolve(this.editor);
+              } catch (err) {
+                console.error('Failed to initialize Toast UI Editor:', err);
+                this._initPromise = null;
+                reject(err);
+              }
             });
         });
+
+        return this._initPromise;
     }
 
     createButton(className, tooltip, onClick) {
@@ -437,17 +449,6 @@ export class Editor {
             // Special case: Instantly show Kai profile if requested
             if (fileName === CONFIG.EDITOR.KAI_PROFILE_FILE) {
                 const { KAI_PROFILE_MARKDOWN } = await import('./kaiProfile.js');
-                // Lazy save in background if not present
-                setTimeout(async () => {
-                    try {
-                        const kaiProfileFile = await indexedDBService.getFile(CONFIG.EDITOR.KAI_PROFILE_FILE);
-                        if (!kaiProfileFile) {
-                            await indexedDBService.saveFile(CONFIG.EDITOR.KAI_PROFILE_FILE, KAI_PROFILE_MARKDOWN, 'welcome');
-                        }
-                    } catch (err) {
-                        console.error('Error lazy-saving Kai profile to IndexedDB:', err);
-                    }
-                }, 0);
                 return KAI_PROFILE_MARKDOWN;
             }
             // First try to get from IndexedDB

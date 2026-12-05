@@ -511,6 +511,28 @@ export class FileSystem {
     // Load the last edited file or handle first-time user
     async loadLastEditedFile() {
         try {
+            const urlParams = new URLSearchParams(window.location.search);
+            const requestedFile = urlParams.get('file');
+            if (requestedFile) {
+                try {
+                    const { KAI_PROFILE_MARKDOWN, QUICK_START_MARKDOWN } = await import('./kaiProfile.js');
+                    if (!(await indexedDBService.getFile(CONFIG.EDITOR.KAI_PROFILE_FILE))) {
+                        await indexedDBService.saveFile(CONFIG.EDITOR.KAI_PROFILE_FILE, KAI_PROFILE_MARKDOWN, 'welcome');
+                    }
+                    if (!(await indexedDBService.getFile(CONFIG.EDITOR.QUICK_START_FILE))) {
+                        await indexedDBService.saveFile(CONFIG.EDITOR.QUICK_START_FILE, QUICK_START_MARKDOWN, 'quick-start');
+                    }
+                } catch (error) {
+                    console.error('Error ensuring bundled documents are available:', error);
+                }
+                const dirName = requestedFile === CONFIG.EDITOR.KAI_PROFILE_FILE ? 'welcome' : 'quick-start';
+                appState.setCurrentDirectoryName(dirName);
+                appState.setCurrentFileHandle({ name: requestedFile });
+                ui.updateStatus(`Editing: ${requestedFile}`);
+                await this.populateFileList();
+                this.updateSaveButtonState(false, false);
+                return;
+            }
             // Check if editor has already handled first-time user experience
             const hasVisitedBefore = localStorage.getItem('aiTextbookEditor_hasVisited');
             const editorHandledFirstTime = !hasVisitedBefore;

@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="AI Textbook Editor">
     <!-- Tailwind CSS -->
-    <script src="lib/css/tailwind.js"></script>
+    <script defer src="lib/css/tailwind.js"></script>
     <!-- Toast UI Editor CSS -->
     <link rel="stylesheet" href="lib/css/toastui-editor.min.css" />
     <!-- FancyTree CSS -->
@@ -31,8 +31,8 @@
 </head>
 <body class="bg-gray-100 text-gray-800">
     <!-- Loader Overlay -->
-    <div id="app-loader" class="fixed inset-0 flex items-center justify-center bg-white z-50">
-      <div class="loader-spinner border-4 border-blue-200 border-t-blue-600 rounded-full w-12 h-12 animate-spin"></div>
+    <div id="app-loader" class="fixed inset-0 flex items-center justify-center bg-white z-50" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;z-index:50;">
+      <div class="loader-spinner border-4 border-blue-200 border-t-blue-600 rounded-full w-12 h-12 animate-spin" style="width:48px;height:48px;border:4px solid #bfdbfe;border-top-color:#2563eb;border-radius:9999px;"></div>
     </div>
 
     <!-- Icon Toolbar -->
@@ -193,7 +193,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
+                navigator.serviceWorker.register('./sw.js')
                     .then(registration => {
                     })
                     .catch(registrationError => {

@@ -5,15 +5,20 @@ export class IndexedDBService {
         this.dbVersion = 3;
         this.storeName = 'markdown_files';
         this.db = null;
+        this.initPromise = null;
     }
 
     // Initialize the database
     async initialize() {
-        return new Promise((resolve, reject) => {
+        if (this.db) return this.db;
+        if (this.initPromise) return this.initPromise;
+
+        this.initPromise = new Promise((resolve, reject) => {
             const request = indexedDB.open(this.dbName, this.dbVersion);
 
             request.onerror = () => {
                 console.error('Failed to open IndexedDB:', request.error);
+                this.initPromise = null;
                 reject(request.error);
             };
 
@@ -37,6 +42,8 @@ export class IndexedDBService {
                 }
             };
         });
+
+        return this.initPromise;
     }
 
     // Save a markdown file to IndexedDB

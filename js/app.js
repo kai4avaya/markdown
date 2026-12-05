@@ -29,11 +29,12 @@ export class App {
             
             this.initialized = true;
             console.log('Mark↓ Editor initialized successfully');
-            // Hide loader overlay
-            const loader = document.getElementById('app-loader');
-            if (loader) loader.style.display = 'none';
         } catch (error) {
             console.error('Failed to initialize application:', error);
+        } finally {
+            // Always hide loader overlay even if initialization encounters an error
+            const loader = document.getElementById('app-loader');
+            if (loader) loader.style.display = 'none';
         }
     }
 
@@ -93,6 +94,10 @@ export class App {
 export const app = new App();
 
 // Initialize the app when the DOM is loaded
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        app.initialize();
+    });
+} else {
     app.initialize();
-}); 
+}
